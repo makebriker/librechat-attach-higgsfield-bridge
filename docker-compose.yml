@@ -1,0 +1,36 @@
+# LibreChat chat-attachment bridge.
+#
+# Joins LibreChat's Docker network so it can reach mongodb by name and the
+# LibreChat API can reach it as `higgsfield-bridge:3105`.
+#
+# Set PUBLIC_BASE to the base URL under which your LibreChat serves /images
+# (e.g. https://chat.example.com) in a .env file or the environment.
+#
+# Start: docker compose up -d --build
+name: higgsfield-bridge
+
+services:
+  bridge:
+    build: .
+    image: higgsfield-bridge:local
+    container_name: higgsfield-bridge
+    networks:
+      - librechat_default
+    environment:
+      PORT: "3105"
+      HOST: "0.0.0.0"
+      MONGO_URI: mongodb://mongodb:27017/LibreChat
+      PUBLIC_BASE: ${PUBLIC_BASE}
+    mem_limit: 256m
+    memswap_limit: 256m
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+networks:
+  librechat_default:
+    external: true
