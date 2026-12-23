@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createBridge, MAX_BYTES } from "../bridge.mjs";
+import { createBridge, MAX_BYTES, parsePublicPaths } from "../bridge.mjs";
 
 const image = (name, extra = {}) => ({
   file_id: name,
@@ -153,6 +153,13 @@ test("publicPaths allows further paths", async () => {
   const target = await start({ publicPaths: ["/images/", "/uploads/"] });
   const { files } = await callTool({ msg: "mixed" }, target);
   assert.equal(files[1].url, "https://chat.example.com/uploads/alice/clip.mp4");
+});
+
+test("PUBLIC_PATHS falls back to /images/ when it names no path", () => {
+  for (const value of [undefined, "", "  ", ",", " , "]) {
+    assert.deepEqual(parsePublicPaths(value), ["/images/"]);
+  }
+  assert.deepEqual(parsePublicPaths("/images/, /uploads/,"), ["/images/", "/uploads/"]);
 });
 
 test("a database failure is a tool error", async () => {

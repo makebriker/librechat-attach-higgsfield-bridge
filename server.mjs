@@ -27,14 +27,11 @@
 //   PORT           default 3105
 //   HOST           default 0.0.0.0
 import { MongoClient } from "mongodb";
-import { createBridge } from "./bridge.mjs";
+import { createBridge, parsePublicPaths } from "./bridge.mjs";
 
 const MONGO_URI = process.env.MONGO_URI || "mongodb://mongodb:27017/LibreChat";
 const PUBLIC_BASE = process.env.PUBLIC_BASE || "";
-const PUBLIC_PATHS = (process.env.PUBLIC_PATHS || "/images/")
-  .split(",")
-  .map((p) => p.trim())
-  .filter(Boolean);
+const PUBLIC_PATHS = parsePublicPaths(process.env.PUBLIC_PATHS);
 const PORT = Number(process.env.PORT || 3105);
 const HOST = process.env.HOST || "0.0.0.0";
 

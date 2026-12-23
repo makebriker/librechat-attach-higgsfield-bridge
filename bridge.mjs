@@ -10,6 +10,8 @@ const ALLOWED_TYPE = /^(image|video|audio)\//;
 /** JSON-RPC requests to this server are tiny; anything bigger is a mistake or abuse. */
 const MAX_BODY_BYTES = 1024 * 1024;
 
+const DEFAULT_PUBLIC_PATHS = ["/images/"];
+
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 /**
@@ -30,6 +32,12 @@ async function findTurnMessage(messages, { userId, conversationId, messageId, pa
   const parentId = current ? current.parentMessageId : parentMessageId;
   const parent = parentId ? await find(parentId) : null;
   return parent?.isCreatedByUser ? parent : null;
+}
+
+/** Parse the comma-separated PUBLIC_PATHS value; the default applies if it names no path. */
+export function parsePublicPaths(value = "") {
+  const paths = value.split(",").map((p) => p.trim()).filter(Boolean);
+  return paths.length ? paths : DEFAULT_PUBLIC_PATHS;
 }
 
 /** Public URL for a stored filepath, or null if LibreChat does not serve it. */
@@ -250,7 +258,7 @@ async function handleRequest(req, res, config) {
  * @param {string[]} [options.publicPaths]       path prefixes LibreChat serves publicly
  * @param {string} [options.secret]              required X-Bridge-Secret value, if set
  */
-export function createBridge({ getDb, publicBase, publicPaths = ["/images/"], secret = "" }) {
+export function createBridge({ getDb, publicBase, publicPaths = DEFAULT_PUBLIC_PATHS, secret = "" }) {
   const config = { getDb, publicBase: publicBase.replace(/\/+$/, ""), publicPaths, secret };
   return http.createServer((req, res) => {
     handleRequest(req, res, config).catch((err) => {
