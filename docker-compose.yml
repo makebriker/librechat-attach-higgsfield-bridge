@@ -21,6 +21,8 @@ services:
       HOST: "0.0.0.0"
       MONGO_URI: mongodb://mongodb:27017/LibreChat
       PUBLIC_BASE: ${PUBLIC_BASE}
+      PUBLIC_PATHS: ${PUBLIC_PATHS:-/images/}
+      BRIDGE_SECRET: ${BRIDGE_SECRET:-}
     mem_limit: 256m
     memswap_limit: 256m
     restart: unless-stopped

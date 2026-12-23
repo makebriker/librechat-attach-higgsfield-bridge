@@ -132,21 +132,43 @@ exists for the turn.
 
 ## Turn scoping
 
-LibreChat sends `messageId` (user message) and `parentMessageId`. A saved assistant
-reply's `parentMessageId` points at the user message carrying the files. The bridge
-resolves both candidates against `messages.messageId` and returns files from whichever
-has them. If an id IS supplied but no message with files is found → empty result,
-never an older attachment. Only when no message id at all is supplied does it list
-the whole conversation.
+The bridge looks for the one user message that owns the current turn, among messages
+belonging to `X-LibreChat-User`:
 
-Filter: `type` must match `^(image|video|audio)/`, `bytes` ≤ 50 MB.
+1. `X-LibreChat-Message` names a user message → that message, even if it has no files.
+2. It names an assistant reply → the user message that reply answers.
+3. It is absent or not saved yet → `X-LibreChat-Parent`, but only if that is a user
+   message.
+
+Attachments from earlier turns are never returned. If the user, conversation or both
+message ids are missing, or the message cannot be found, the tool returns an error.
+
+Only files whose `type` matches `^(image|video|audio)/` are considered. Files over
+50 MB, or stored at a path that is not publicly served, are reported with the reason
+instead of a URL. Files whose `filepath` is already a full URL (S3, CDN) are returned
+with that URL unchanged.
+
+LibreChat's local storage may keep video and audio outside `/images`. If you serve
+another path publicly under `PUBLIC_BASE`, add it to `PUBLIC_PATHS`, e.g.
+`PUBLIC_PATHS=/images/,/uploads/`. Think before exposing `/uploads/`: it can hold
+other users' documents too.
 
 ## Security notes
 
 - The bridge lives on LibreChat's private Docker network and is not published to
   the host. Do not expose `/mcp` publicly.
-- It trusts the `X-LibreChat-Conversation` header supplied by LibreChat for the live
-  request; it does not authenticate requests itself.
+- Results are limited to messages owned by `X-LibreChat-User`, but the bridge trusts
+  that header. Any container on the network could forge it, so set `BRIDGE_SECRET` to
+  accept only callers that send the same value as `X-Bridge-Secret`. In LibreChat, add
+  it under `headers` (not `requestHeaders`, which is omitted during tool discovery):
+
+  ```yaml
+      headers:
+        X-Bridge-Secret: '${BRIDGE_SECRET}'
+  ```
+
+- The bridge only reads from MongoDB. If your MongoDB uses authentication, give it a
+  user with the `read` role only.
 - `secureImageLinks: false` makes `/images/...` publicly readable (unguessable UUID
   names). If you need short-lived links instead, front `/images` with a token route.
 - This bridge does not hold any Higgsfield credentials; each user's OAuth stays with
@@ -158,6 +180,8 @@ Filter: `type` must match `^(image|video|audio)/`, `bytes` ≤ 50 MB.
 |---|---|---|
 | `MONGO_URI` | `mongodb://mongodb:27017/LibreChat` | MongoDB connection string |
 | `PUBLIC_BASE` | *(required)* | Base URL under which LibreChat serves `/images` |
+| `PUBLIC_PATHS` | `/images/` | Comma-separated path prefixes publicly reachable under `PUBLIC_BASE` |
+| `BRIDGE_SECRET` | *(unset)* | If set, required in the `X-Bridge-Secret` header |
 | `PORT` | `3105` | Listen port |
 | `HOST` | `0.0.0.0` | Bind address |
 
@@ -171,6 +195,15 @@ docker exec LibreChat-API curl -s -X POST http://higgsfield-bridge:3105/mcp \
   -H 'X-LibreChat-Conversation: <conversationId>' \
   -H 'X-LibreChat-Message: <userMessageId>' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"chat_file_paths","arguments":{}}}'
+```
+
+If `BRIDGE_SECRET` is set, also pass `-H 'X-Bridge-Secret: <secret>'`.
+
+## Tests
+
+```bash
+npm ci
+npm test
 ```
 
 ## Rollback
