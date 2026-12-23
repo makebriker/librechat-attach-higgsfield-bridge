@@ -1,0 +1,18 @@
+{
+  "name": "librechat-attach-higgsfield-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MCP server that gives LibreChat agents public URLs for chat attachments",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "mongodb": "^7.0.0"
+  }
+}
