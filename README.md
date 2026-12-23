@@ -1,0 +1,1 @@
+# librechat-attach-higgsfield-bridge
